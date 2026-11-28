@@ -1,7 +1,7 @@
 import React from 'react'
 import { useReveal } from '@/hooks/useReveal'
 import { useLang } from '@/i18n/LanguageContext'
-import { Kanji } from '@/components/fx'
+import { Kanji, ScrambleText } from '@/components/fx'
 
 const COPY = {
   en: {
@@ -66,7 +66,7 @@ export function Contact() {
 
         {/* Closing headline */}
         <div className="reveal mb-14 sm:mb-16">
-          <p className="s-label mb-5">{c.eyebrow}</p>
+          <p className="s-label mb-5"><ScrambleText text={c.eyebrow} /></p>
           <h2
             className="text-[#E9E4D9] leading-[1.0] tracking-[-0.03em] max-w-3xl"
             style={{

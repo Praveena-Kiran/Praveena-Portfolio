@@ -302,3 +302,5 @@ export function useTilt(max = 8) {
   }, [max])
   return ref
 }
+
+export * from './effects'

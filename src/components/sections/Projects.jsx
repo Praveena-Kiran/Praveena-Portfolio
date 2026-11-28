@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useReveal } from '@/hooks/useReveal'
 import { useLang } from '@/i18n/LanguageContext'
-import { Kanji } from '@/components/fx'
+import { Kanji, ScrambleText } from '@/components/fx'
 import imgWield    from '@/assets/wield_sc.jpg'
 import imgLinux    from '@/assets/linux_sc.jpg'
 import imgTrace    from '@/assets/trace_sc.jpg'
@@ -17,6 +17,8 @@ const COPY = {
     eyebrow: '03 / Projects',
     heading: "Things I've built.",
     hint: 'Select a project to expand it.',
+    cursorOpen: 'Open',
+    cursorClose: 'Close',
     projectAria: (name, open) => `Project: ${name}${open ? ', expanded' : ''}`,
     toggleAria: (name, open) => `${open ? 'Collapse' : 'Expand'} ${name}`,
     githubAria: (name) => `View ${name} on GitHub`,
@@ -28,6 +30,8 @@ const COPY = {
     eyebrow: '03 / プロジェクト',
     heading: 'これまでにつくったもの。',
     hint: 'プロジェクトを選択すると詳細が開きます。',
+    cursorOpen: '開く',
+    cursorClose: '閉じる',
     projectAria: (name, open) => `プロジェクト：${name}${open ? '（展開中）' : ''}`,
     toggleAria: (name, open) => `${name}を${open ? '閉じる' : '開く'}`,
     githubAria: (name) => `${name}をGitHubで見る`,
@@ -309,6 +313,7 @@ function ProjectStage({ project, isActive, isDimmed, onActivate, onHover, copy }
         className="pl-6 sm:pl-10 lg:pl-12 pr-5 sm:pr-8 lg:pr-12 pt-7 sm:pt-9 pb-5 sm:pb-6 cursor-pointer select-none"
         onClick={onActivate}
         onKeyDown={handleKeyDown}
+        data-cursor={isActive ? copy.cursorClose : copy.cursorOpen}
         onMouseEnter={() => onHover(project.id)}
         onMouseLeave={() => onHover(null)}
         role="button"
@@ -521,7 +526,7 @@ export function Projects() {
       <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 pt-20 sm:pt-28">
         <div className="reveal flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 mb-10 sm:mb-12">
           <div>
-            <p className="s-label mb-4">{c.eyebrow}</p>
+            <p className="s-label mb-4"><ScrambleText text={c.eyebrow} /></p>
             <h2
               className="text-[#E9E4D9] leading-[1.05] tracking-[-0.025em]"
               style={{

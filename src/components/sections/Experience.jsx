@@ -1,7 +1,7 @@
 import React from 'react'
 import { useReveal } from '@/hooks/useReveal'
 import { useLang } from '@/i18n/LanguageContext'
-import { Kanji, CountUp } from '@/components/fx'
+import { Kanji, CountUp, ScrambleText } from '@/components/fx'
 
 const STAT_VALUES = ['200+', '1,000+', '15+', 'N4 & N5']
 
@@ -62,7 +62,7 @@ export function Experience() {
 
         {/* ── Section label + title row ──────────────────────────────────── */}
         <div className="reveal mb-12 sm:mb-14">
-          <p className="s-label mb-5">{c.eyebrow}</p>
+          <p className="s-label mb-5"><ScrambleText text={c.eyebrow} /></p>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-0 items-baseline">
             <h2
               className="lg:col-span-7 text-[#E9E4D9] leading-[1.05] tracking-[-0.025em]"
@@ -89,7 +89,7 @@ export function Experience() {
             {stats.map(({ value, label }, i) => (
               <div
                 key={value}
-                className={`py-8 sm:py-10 pr-6 sm:pr-10 ${
+                className={`spot-card spot-soft py-8 sm:py-10 pr-6 sm:pr-10 ${
                   i < 3 ? 'border-r border-[#2C2924]' : ''
                 } ${i >= 1 ? 'pl-6 sm:pl-10' : ''}`}
               >

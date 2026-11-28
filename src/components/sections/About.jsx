@@ -1,7 +1,7 @@
 import React from 'react'
 import { useReveal } from '@/hooks/useReveal'
 import { useLang } from '@/i18n/LanguageContext'
-import { Kanji, useTilt } from '@/components/fx'
+import { Kanji, useTilt, ScrambleText } from '@/components/fx'
 import portraitSrc from '@/assets/praveena.jpg'
 
 // Paragraph text is split into segments so highlighted words ({ hl: true })
@@ -114,7 +114,7 @@ export function About() {
 
           <div className="lg:col-span-7 flex flex-col">
             <div className="reveal">
-              <p className="s-label mb-5">{c.eyebrow}</p>
+              <p className="s-label mb-5"><ScrambleText text={c.eyebrow} /></p>
               <h2
                 className="text-[#E9E4D9] leading-[1.06] tracking-[-0.025em]"
                 style={{
@@ -154,7 +154,7 @@ export function About() {
             {c.interests.map((item, i) => (
               <div
                 key={item}
-              className="group flex items-center gap-3 p-3 sm:p-4 bg-[#1B1915] border border-[#2C2924] hover:border-[#C47A2C]/40 transition-all duration-200 cursor-default"
+              className="spot-card group flex items-center gap-3 p-3 sm:p-4 bg-[#1B1915] border border-[#2C2924] transition-all duration-200 cursor-default"
               >
                 <span
                   className="font-mono text-[9px] text-[#3D3A34] group-hover:text-[#C47A2C] transition-colors shrink-0"

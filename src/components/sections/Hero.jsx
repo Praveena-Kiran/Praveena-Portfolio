@@ -392,7 +392,7 @@ export function Hero() {
             <div className="flex flex-wrap gap-3">
               <a
                 href="#projects"
-                className="btn-primary btn-shine focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C47A2C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1B1915]"
+                className="btn-primary btn-shine magnetic focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C47A2C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1B1915]"
               >
                 {c.seeWork}
               </a>
@@ -400,7 +400,7 @@ export function Hero() {
                 href="/Praveena_Kiran_Resume.pdf"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-ghost focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C47A2C]"
+                className="btn-ghost magnetic focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C47A2C]"
               >
                 {c.resume}
                 <svg className="btn-arrow w-3.5 h-3.5" viewBox="0 0 10 10" fill="none" aria-hidden="true">
@@ -411,7 +411,7 @@ export function Hero() {
                 href="https://github.com/Praveena-Kiran"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-ghost focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C47A2C]"
+                className="btn-ghost magnetic focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C47A2C]"
               >
                 GitHub
                 <svg className="btn-arrow w-3.5 h-3.5" viewBox="0 0 10 10" fill="none" aria-hidden="true">
