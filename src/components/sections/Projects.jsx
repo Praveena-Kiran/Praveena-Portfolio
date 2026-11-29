@@ -1,10 +1,12 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { useReveal } from '@/hooks/useReveal'
 import { useLang } from '@/i18n/LanguageContext'
+import { Kanji, ScrambleText, useTilt } from '@/components/fx'
 import imgWield    from '@/assets/wield_sc.jpg'
 import imgLinux    from '@/assets/linux_sc.jpg'
 import imgTrace    from '@/assets/trace_sc.jpg'
 import imgLaundry  from '@/assets/laundry_sc.jpg'
+import imgPhoenix  from '@/assets/phoenix_sc.jpg'
 
 /* ─────────────────────────────────────────────────────────────────────────────
    UI COPY
@@ -14,49 +16,48 @@ const COPY = {
     sectionLabel: 'Projects',
     eyebrow: '03 / Projects',
     heading: "Things I've built.",
-    hint: 'Select a project to expand it.',
-    projectAria: (name, open) => `Project: ${name}${open ? ', expanded' : ''}`,
-    toggleAria: (name, open) => `${open ? 'Collapse' : 'Expand'} ${name}`,
+    hint: 'Hover or tap a project to explore it. Arrow keys work too.',
+    tabsLabel: 'Projects',
+    cursorView: 'View',
     githubAria: (name) => `View ${name} on GitHub`,
     liveAria: (name) => `Open the ${name} website`,
-    screenshotAlt: (name, kind) => `${name} ${kind} screenshot`,
+    screenshotAlt: (name) => `${name} screenshot`,
   },
   ja: {
     sectionLabel: 'プロジェクト',
     eyebrow: '03 / プロジェクト',
     heading: 'これまでにつくったもの。',
-    hint: 'プロジェクトを選択すると詳細が開きます。',
-    projectAria: (name, open) => `プロジェクト：${name}${open ? '（展開中）' : ''}`,
-    toggleAria: (name, open) => `${name}を${open ? '閉じる' : '開く'}`,
+    hint: 'プロジェクトにカーソルを合わせるか、タップして詳しく見る。矢印キーでも切り替えられます。',
+    tabsLabel: 'プロジェクト一覧',
+    cursorView: '見る',
     githubAria: (name) => `${name}をGitHubで見る`,
     liveAria: (name) => `${name}のWebサイトを開く`,
     screenshotAlt: (name) => `${name}のスクリーンショット`,
   },
 }
 
-/* ─────────────────────────────────────────────────────────────────────────────
-   PROJECT SCREENSHOT PREVIEWS
-───────────────────────────────────────────────────────────────────────────── */
+/* Screenshot per project id */
 const PREVIEW_IMAGES = {
-  wield:        { src: imgWield,    name: 'Wield',         kind: 'application' },
-  linuxmonitor: { src: imgLinux,    name: 'LinuxMonitor',  kind: 'terminal' },
-  trace:        { src: imgTrace,    name: 'Trace',         kind: 'application' },
-  smartlaundry: { src: imgLaundry,  name: 'Smart Laundry', kind: 'application' },
+  phoenix:      imgPhoenix,
+  wield:        imgWield,
+  linuxmonitor: imgLinux,
+  trace:        imgTrace,
+  smartlaundry: imgLaundry,
 }
 
-function Preview({ id, copy }) {
-  const img = PREVIEW_IMAGES[id]
-  if (!img) return null
-  return (
-    <img
-      src={img.src}
-      alt={copy.screenshotAlt(img.name, img.kind)}
-      loading="lazy"
-      decoding="async"
-      className="w-full h-auto block"
-    />
-  )
-}
+const AUTOPLAY_MS = 6500
+
+const reducedMotion = () =>
+  typeof window !== 'undefined' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const prettyUrl = (url) => url.replace(/^https?:\/\//, '').replace(/\/$/, '')
+
+const ArrowIcon = ({ className = 'w-3 h-3' }) => (
+  <svg className={className} viewBox="0 0 10 10" fill="none" aria-hidden="true">
+    <path d="M1 9L9 1M9 1H3M9 1V7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>
+)
 
 /* ─────────────────────────────────────────────────────────────────────────────
    JAPANESE PROJECT TEXT — merged over PROJECTS by id when lang === 'ja'
@@ -225,213 +226,115 @@ const PROJECTS = [
 ]
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   PROJECT ROW / STAGE
+   STAGE — browser-frame screenshot that tilts toward the cursor, with the
+   active project's details animating in underneath.
 ───────────────────────────────────────────────────────────────────────────── */
-function ProjectStage({ project, isActive, isDimmed, onActivate, copy }) {
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      onActivate()
-    }
-  }
-
-  const stageClass = [
-    'proj-stage relative border-b border-[#2C2924] last:border-0',
-    isActive ? 'is-active' : '',
-    isDimmed ? 'is-dimmed' : '',
-  ].filter(Boolean).join(' ')
+function Stage({ projects, active, copy }) {
+  const tiltRef = useTilt(5)
+  const href = active.live ?? active.link
 
   return (
-    <article
-      className={stageClass}
-      aria-expanded={isActive}
-      aria-label={copy.projectAria(project.name, isActive)}
+    <div
+      id="project-panel"
+      role="tabpanel"
+      aria-labelledby={`project-tab-${active.id}`}
+      className="showcase-stage"
+      style={{ '--proj': active.color }}
     >
-      {/* Accent line */}
-      <div className="proj-line" aria-hidden="true" />
-
-      {/* ── Always-visible header row ──────────────────────────────────── */}
-      <div
-        className="pl-6 sm:pl-10 lg:pl-12 pr-5 sm:pr-8 lg:pr-12 pt-7 sm:pt-9 pb-5 sm:pb-6 cursor-pointer select-none"
-        onClick={onActivate}
-        onKeyDown={handleKeyDown}
-        role="button"
-        tabIndex={0}
-        aria-label={copy.toggleAria(project.name, isActive)}
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-cursor={copy.cursorView}
+        aria-label={active.live ? copy.liveAria(active.name) : copy.githubAria(active.name)}
+        className="block focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C47A2C]"
       >
-        <div className="flex items-start justify-between gap-6">
-          <div className="flex-1 min-w-0">
-            {/* Meta row */}
-            <div className="flex items-center gap-3 mb-3">
-              <span
-                className="font-mono text-[9px] text-[#3D3A34]"
-                style={{ fontFamily: 'JetBrains Mono, monospace' }}
-              >
-                {project.index}
-              </span>
-              <span
-                className="font-mono text-[10px] text-[#3D3A34] uppercase tracking-wider"
-                style={{ fontFamily: 'JetBrains Mono, monospace' }}
-              >
-                {project.type}
-              </span>
-              <span
-                className="font-mono text-[10px] text-[#C8C2B6] ml-auto"
-                style={{ fontFamily: 'JetBrains Mono, monospace' }}
-              >
-                {project.year}
-              </span>
-            </div>
-
-            {/* Title + tagline */}
-            <h3
-              className="proj-title leading-[0.95] tracking-[-0.025em] mb-2"
-              style={{
-                fontFamily: 'Sora, system-ui, sans-serif',
-                fontWeight: 800,
-                fontSize: 'clamp(1.8rem, 4.5vw, 3.2rem)',
-                color: isActive ? project.color : '#E9E4D9',
-                transition: 'color 0.3s ease',
-              }}
-            >
-              {project.name}
-            </h3>
-            <p
-              className="leading-snug"
-              style={{
-                fontFamily: 'Manrope, system-ui, sans-serif',
-                fontSize: '13px',
-                color: isActive ? '#E9E4D9' : '#A09A8E',
-                transition: 'color 0.3s ease',
-              }}
-            >
-              {project.tagline}
-            </p>
+        <div ref={tiltRef} className="showcase-frame">
+          <div className="showcase-chrome" aria-hidden="true">
+            <span className="showcase-dots"><i /><i /><i /></span>
+            <span className="showcase-url">{prettyUrl(href)}</span>
           </div>
-
-          {/* Expand indicator */}
-          <div
-            className="shrink-0 flex items-center justify-center w-8 h-8 border border-[#5A5650] mt-1"
-            style={{
-              borderColor: isActive ? 'rgba(196,122,44,0.5)' : undefined,
-              transform: isActive ? 'rotate(45deg)' : 'rotate(0deg)',
-              transition: 'transform 0.4s cubic-bezier(0.16,1,0.3,1), border-color 0.3s ease',
-            }}
-            aria-hidden="true"
-          >
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-              <path d="M5 1v8M1 5h8" stroke={isActive ? '#C47A2C' : '#8A8478'} strokeWidth="1.4" strokeLinecap="round"/>
-            </svg>
+          <div className="showcase-screen">
+            {projects.map((p) => (
+              <img
+                key={p.id}
+                src={PREVIEW_IMAGES[p.id]}
+                alt={p.id === active.id ? copy.screenshotAlt(p.name) : ''}
+                aria-hidden={p.id !== active.id}
+                className={p.id === active.id ? 'is-shown' : ''}
+                loading="lazy"
+                decoding="async"
+              />
+            ))}
+            <span className="showcase-glare" aria-hidden="true" />
           </div>
         </div>
-      </div>
+      </a>
 
-      {/* ── Expandable body ────────────────────────────────────────────── */}
-      <div className="proj-body" aria-hidden={!isActive}>
-        <div className="pl-6 sm:pl-10 lg:pl-12 pr-5 sm:pr-8 lg:pr-12 pb-9 sm:pb-11">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 pt-2">
+      {/* key on id replays the entrance animation on every switch */}
+      <div key={active.id} className="showcase-details">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <p
+            className="text-[#E9E4D9] leading-snug"
+            style={{ fontFamily: 'Sora, system-ui, sans-serif', fontWeight: 700, fontSize: 'clamp(1.1rem, 1.6vw, 1.35rem)' }}
+          >
+            {active.tagline}
+          </p>
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[#A09A8E]" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+            {active.type} · {active.year}
+          </span>
+        </div>
 
-            {/* Left: description + tags + link */}
-            <div className="lg:col-span-5 flex flex-col gap-5">
-              <p
-                className="leading-[1.85] text-[#E9E4D9]"
-                style={{ fontFamily: 'Manrope, system-ui, sans-serif', fontSize: '15px' }}
-              >
-                {project.description}
-              </p>
+        <p className="leading-[1.8] text-[#C8C2B6]" style={{ fontFamily: 'Manrope, system-ui, sans-serif', fontSize: '14.5px' }}>
+          {active.description}
+        </p>
 
-              {/* My role */}
-              {project.role && (
-                <p
-                  className="text-[11px] uppercase tracking-wider text-[#C47A2C]"
-                  style={{ fontFamily: 'JetBrains Mono, monospace', lineHeight: 1.6 }}
-                >
-                  {project.role}
-                </p>
-              )}
+        {active.role && (
+          <p className="text-[11px] uppercase tracking-wider" style={{ fontFamily: 'JetBrains Mono, monospace', lineHeight: 1.6, color: 'var(--proj)' }}>
+            {active.role}
+          </p>
+        )}
 
-              {/* Highlights */}
-              {project.highlights && (
-                <ul className="flex flex-col gap-1.5">
-                  {project.highlights.map((h) => (
-                    <li
-                      key={h}
-                      className="flex gap-3 text-[#A09A8E] leading-snug"
-                      style={{ fontFamily: 'Manrope, system-ui, sans-serif', fontSize: '14px' }}
-                    >
-                      <span className="text-[#C47A2C] shrink-0" aria-hidden="true">→</span>
-                      {h}
-                    </li>
-                  ))}
-                </ul>
-              )}
+        {active.highlights && (
+          <ul className="grid sm:grid-cols-2 gap-x-6 gap-y-2">
+            {active.highlights.map((h) => (
+              <li key={h} className="flex gap-3 text-[#A09A8E] leading-snug" style={{ fontFamily: 'Manrope, system-ui, sans-serif', fontSize: '13.5px' }}>
+                <span className="shrink-0" style={{ color: 'var(--proj)' }} aria-hidden="true">→</span>
+                {h}
+              </li>
+            ))}
+          </ul>
+        )}
 
-              {/* Tags */}
-              <div className="flex flex-wrap gap-2">
-                {project.tags.map((t) => (
-                  <span key={t} className="tech-pill">{t}</span>
-                ))}
-              </div>
-
-              {/* GitHub link */}
-              <div className="flex flex-wrap items-center gap-4 mt-1">
-                <a
-                  href={project.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="proj-view-link inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-[#A09A8E] border border-[#2C2924] px-4 py-2 hover:border-[#C47A2C]/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C47A2C]"
-                  style={{ fontFamily: 'JetBrains Mono, monospace' }}
-                  aria-label={copy.githubAria(project.name)}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {project.linkLabel}
-                  <svg className="proj-view-arrow w-3 h-3" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-                    <path d="M1 9L9 1M9 1H3M9 1V7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                </a>
-                {project.live && (
-                  <a
-                    href={project.live}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="proj-view-link inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-[#C47A2C] border border-[#C47A2C]/50 px-4 py-2 hover:border-[#C47A2C] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C47A2C]"
-                    style={{ fontFamily: 'JetBrains Mono, monospace' }}
-                    aria-label={copy.liveAria(project.name)}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {project.liveLabel}
-                    <svg className="proj-view-arrow w-3 h-3" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-                      <path d="M1 9L9 1M9 1H3M9 1V7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-                    </svg>
-                  </a>
-                )}
-              </div>
-            </div>
-
-            {/* Right: real screenshot (skipped when a project has none yet) */}
-            {PREVIEW_IMAGES[project.id] && (
-            <div className="proj-inline-preview lg:col-span-6 lg:col-start-7">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap gap-2">
+            {active.tags.map((t) => <span key={t} className="tech-pill">{t}</span>)}
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <a
+              href={active.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="showcase-link"
+              aria-label={copy.githubAria(active.name)}
+            >
+              GitHub <ArrowIcon />
+            </a>
+            {active.live && (
               <a
-                href={project.link}
+                href={active.live}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="block focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C47A2C]"
-                aria-label={copy.githubAria(project.name)}
-                onClick={(e) => e.stopPropagation()}
+                className="showcase-link is-primary"
+                aria-label={copy.liveAria(active.name)}
               >
-                <div
-                  className="border border-[#2C2924] overflow-hidden hover:border-[#C47A2C]/40 transition-colors duration-300"
-                  style={{ boxShadow: '0 16px 48px rgba(0,0,0,0.5)' }}
-                >
-                  <Preview id={project.id} copy={copy} />
-                </div>
+                {active.liveLabel.replace(/\s*→$/, '')} <ArrowIcon />
               </a>
-            </div>
             )}
           </div>
         </div>
       </div>
-    </article>
+    </div>
   )
 }
 
@@ -445,31 +348,79 @@ export function Projects() {
   const projects = lang === 'ja'
     ? PROJECTS.map((p) => ({ ...p, ...PROJECTS_JA[p.id] }))
     : PROJECTS
-  const [activeId, setActiveId] = useState(null)
 
-  const toggle = (id) => {
-    setActiveId((prev) => (prev === id ? null : id))
+  const [activeIdx, setActiveIdx] = useState(0)
+  // Autoplay cycles projects until the visitor interacts with the list
+  const [autoplay, setAutoplay] = useState(() => !reducedMotion())
+  const [inView, setInView] = useState(false)
+  const tabRefs = useRef([])
+
+  const select = useCallback((i, { focus = false } = {}) => {
+    setAutoplay(false)
+    setActiveIdx(i)
+    if (focus) tabRefs.current[i]?.focus()
+  }, [])
+
+  // Only autoplay while the section is on screen
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.35 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [ref])
+
+  useEffect(() => {
+    if (!autoplay || !inView) return
+    const t = setTimeout(() => setActiveIdx((i) => (i + 1) % projects.length), AUTOPLAY_MS)
+    return () => clearTimeout(t)
+  }, [autoplay, inView, activeIdx, projects.length])
+
+  // On phones the index is a horizontal strip: keep the active tab in view
+  // (scrolls the strip only, never the page)
+  useEffect(() => {
+    const tab = tabRefs.current[activeIdx]
+    const strip = tab?.parentElement
+    if (!strip || strip.scrollWidth <= strip.clientWidth) return
+    const left = tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2
+    strip.scrollTo({ left, behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }, [activeIdx])
+
+  const onKeyDown = (e) => {
+    const n = projects.length
+    const keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
+    if (e.key in keys) {
+      e.preventDefault()
+      select((activeIdx + keys[e.key] + n) % n, { focus: true })
+    } else if (e.key === 'Home') {
+      e.preventDefault(); select(0, { focus: true })
+    } else if (e.key === 'End') {
+      e.preventDefault(); select(n - 1, { focus: true })
+    }
   }
+
+  const active = projects[activeIdx]
+  const counter = `${String(activeIdx + 1).padStart(2, '0')} / ${String(projects.length).padStart(2, '0')}`
 
   return (
     <section
       id="projects"
       aria-label={c.sectionLabel}
-      className="w-full bg-[#1A1815]"
+      className="has-kanji relative overflow-clip w-full bg-[#1A1815]"
       ref={ref}
+      style={{ '--proj': active.color }}
     >
+      <Kanji className="right-[-2vw] top-8">03</Kanji>
+      <div className="showcase-ambient" aria-hidden="true" />
+
       {/* Header */}
       <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 pt-20 sm:pt-28">
-        <div className="reveal flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 mb-10 sm:mb-12">
+        <div className="reveal flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 mb-10 sm:mb-14">
           <div>
-            <p className="s-label mb-4">{c.eyebrow}</p>
+            <p className="s-label mb-4"><ScrambleText text={c.eyebrow} /></p>
             <h2
               className="text-[#E9E4D9] leading-[1.05] tracking-[-0.025em]"
-              style={{
-                fontFamily: 'Sora, system-ui, sans-serif',
-                fontWeight: 800,
-                fontSize: 'clamp(1.8rem, 4vw, 3.2rem)',
-              }}
+              style={{ fontFamily: 'Sora, system-ui, sans-serif', fontWeight: 800, fontSize: 'clamp(1.8rem, 4vw, 3.2rem)' }}
             >
               {c.heading}
             </h2>
@@ -483,19 +434,62 @@ export function Projects() {
         </div>
       </div>
 
-      {/* Project list */}
+      {/* Showcase */}
       <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 pb-20 sm:pb-28">
-        <div className="reveal reveal-d2 border-t border-[#2C2924]">
-          {projects.map((p) => (
-            <ProjectStage
-              key={p.id}
-              project={p}
-              copy={c}
-              isActive={activeId === p.id}
-              isDimmed={activeId !== null && activeId !== p.id}
-              onActivate={() => toggle(p.id)}
-            />
-          ))}
+        <div className="reveal reveal-d2 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+
+          {/* Index */}
+          <div className="lg:col-span-4">
+            <div className="showcase-index-wrap">
+              <p className="showcase-counter" aria-hidden="true">{counter}</p>
+              <div
+                role="tablist"
+                aria-label={c.tabsLabel}
+                aria-orientation="vertical"
+                className="showcase-index"
+                onKeyDown={onKeyDown}
+              >
+                {projects.map((p, i) => {
+                  const isActive = i === activeIdx
+                  return (
+                    <button
+                      key={p.id}
+                      ref={(el) => { tabRefs.current[i] = el }}
+                      id={`project-tab-${p.id}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-controls="project-panel"
+                      tabIndex={isActive ? 0 : -1}
+                      onClick={() => select(i)}
+                      onMouseEnter={() => select(i)}
+                      className={`showcase-tab ${isActive ? 'is-active' : ''}`}
+                      style={{ '--tab': p.color }}
+                    >
+                      <span className="showcase-tab-num">{p.index}</span>
+                      <span className="showcase-tab-body">
+                        <span className="showcase-tab-name">{p.name}</span>
+                        <span className="showcase-tab-type">{p.type}</span>
+                      </span>
+                      <ArrowIcon className="showcase-tab-arrow w-3.5 h-3.5" />
+                      {/* Autoplay timer */}
+                      <span
+                        key={`${p.id}-${isActive}-${autoplay && inView}`}
+                        className={`showcase-tab-timer ${isActive && autoplay && inView ? 'is-running' : ''}`}
+                        style={{ animationDuration: `${AUTOPLAY_MS}ms` }}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Stage */}
+          <div className="lg:col-span-8">
+            <Stage projects={projects} active={active} copy={c} />
+          </div>
         </div>
       </div>
     </section>

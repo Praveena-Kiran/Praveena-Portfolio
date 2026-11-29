@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useReveal } from '@/hooks/useReveal'
 import { useLang } from '@/i18n/LanguageContext'
+import { Kanji, ScrambleText } from '@/components/fx'
 
 const COPY = {
   en: {
@@ -202,13 +203,14 @@ export function TechStack() {
     <section
       id="stack"
       aria-label={c.sectionLabel}
-      className="w-full overflow-hidden"
+      className="has-kanji relative w-full overflow-hidden"
       ref={ref}
     >
+      <Kanji className="right-[-1vw] top-6">02</Kanji>
       <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 pt-20 sm:pt-28 pb-10">
         <div className="reveal flex items-end justify-between gap-6 mb-12">
           <div>
-            <p className="s-label mb-4">{c.eyebrow}</p>
+            <p className="s-label mb-4"><ScrambleText text={c.eyebrow} /></p>
             <h2
               className="text-[#E9E4D9] leading-[1.05] tracking-[-0.025em]"
               style={{
