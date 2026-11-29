@@ -7,6 +7,7 @@ import imgWield    from '@/assets/wield_sc.jpg'
 import imgLinux    from '@/assets/linux_sc.jpg'
 import imgTrace    from '@/assets/trace_sc.jpg'
 import imgLaundry  from '@/assets/laundry_sc.jpg'
+import imgPhoenix  from '@/assets/phoenix_sc.jpg'
 
 /* ─────────────────────────────────────────────────────────────────────────────
    UI COPY
@@ -44,6 +45,7 @@ const COPY = {
    PROJECT SCREENSHOT PREVIEWS
 ───────────────────────────────────────────────────────────────────────────── */
 const PREVIEW_IMAGES = {
+  phoenix:      { src: imgPhoenix,  name: 'Phoenix',       kind: 'website' },
   wield:        { src: imgWield,    name: 'Wield',         kind: 'application' },
   linuxmonitor: { src: imgLinux,    name: 'LinuxMonitor',  kind: 'terminal' },
   trace:        { src: imgTrace,    name: 'Trace',         kind: 'application' },
